@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f1117">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lista·Clase">
+<meta name="description" content="Control de asistencia con swipe. Importa CSV, grupos, nicknames.">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Lista · Control de Asistencia</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,400;0,700;0,900;1,400&family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #0f1117;
+  --surface:  #181c27;
+  --card:     #1e2233;
+  --border:   #2a2f45;
+  --border2:  #353b55;
+  --text:     #e8eaf6;
+  --muted:    #6b7299;
+  --muted2:   #8892b0;
+  --green:    #34d399;
+  --green-bg: rgba(52,211,153,.12);
+  --red:      #f87171;
+  --red-bg:   rgba(248,113,113,.12);
+  --yellow:   #fbbf24;
+  --yel-bg:   rgba(251,191,36,.12);
+  --blue:     #60a5fa;
+  --blue-bg:  rgba(96,165,250,.12);
+  --accent:   #a78bfa;
+  --acc-bg:   rgba(167,139,250,.12);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;overflow:hidden;}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:'IBM Plex Sans',sans-serif;
+  display:flex;flex-direction:column;align-items:center;
+  position:relative;
+  /* Safe area for notch/home bar */
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+body::after{
+  content:'';position:fixed;bottom:-40%;right:-20%;
+  width:500px;height:500px;border-radius:50%;
+  background:radial-gradient(circle,rgba(167,139,250,.05) 0%,transparent 70%);
+  pointer-events:none;z-index:0;
+}
+
+/* ─── INSTALL BANNER ─── */
+#installBanner{
+  position:fixed;bottom:0;left:0;right:0;
+  background:var(--card);border-top:1px solid var(--border2);
+  padding:14px 20px calc(14px + env(safe-area-inset-bottom));
+  display:none;align-items:center;gap:12px;
+  z-index:200;box-shadow:0 -8px 24px rgba(0,0,0,.4);
+}
+#installBanner.show{display:flex;}
+.install-icon{font-size:28px;flex-shrink:0;}
+.install-text{flex:1;}
+.install-text strong{font-size:14px;display:block;}
+.install-text span{font-size:12px;color:var(--muted);}
+.btn-install{
+  background:var(--accent);color:#fff;border:none;border-radius:10px;
+  padding:10px 16px;font-family:'IBM Plex Sans',sans-serif;font-weight:600;
+  font-size:13px;cursor:pointer;white-space:nowrap;flex-shrink:0;
+}
+.btn-install-x{
+  background:none;border:none;color:var(--muted);font-size:20px;
+  cursor:pointer;padding:4px;flex-shrink:0;
+}
+
+/* ─── SCREENS ─── */
+.screen{
+  width:100%;max-width:500px;height:100%;
+  display:none;flex-direction:column;
+  position:relative;z-index:1;overflow:hidden;
+}
+.screen.active{display:flex;}
+
+/* ─── TOPBAR ─── */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:16px 20px 12px;flex-shrink:0;
+  border-bottom:1px solid var(--border);
+  background:var(--bg);
+}
+.app-logo{
+  font-family:'Fraunces',serif;font-weight:900;font-size:20px;
+  letter-spacing:-.5px;line-height:1;
+}
+.app-logo em{font-style:italic;color:var(--accent);}
+.topbar-action{
+  background:none;border:1px solid var(--border2);border-radius:8px;
+  color:var(--muted2);font-family:'IBM Plex Sans',sans-serif;
+  font-size:12px;font-weight:500;padding:6px 12px;cursor:pointer;
+  transition:all .2s;white-space:nowrap;
+}
+.topbar-action:hover{border-color:var(--accent);color:var(--accent);}
+
+/* ─── SCROLLABLE BODY ─── */
+.screen-body{flex:1;overflow-y:auto;padding:0 20px 16px;overscroll-behavior:contain;}
+.screen-body::-webkit-scrollbar{width:4px;}
+.screen-body::-webkit-scrollbar-track{background:transparent;}
+.screen-body::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px;}
+
+/* ─── FOOTER BAR ─── */
+.screen-foot{
+  padding:12px 20px calc(12px + env(safe-area-inset-bottom));
+  border-top:1px solid var(--border);
+  background:var(--bg);flex-shrink:0;
+}
+
+/* ─── BUTTONS ─── */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  border:none;border-radius:10px;padding:12px 18px;cursor:pointer;
+  font-family:'IBM Plex Sans',sans-serif;font-weight:600;font-size:14px;
+  transition:opacity .15s,transform .1s;white-space:nowrap;
+}
+.btn:active{transform:scale(.97);}
+.btn:hover{opacity:.85;}
+.btn-accent{background:var(--accent);color:#fff;}
+.btn-green{background:var(--green);color:#0a2018;}
+.btn-outline{background:transparent;border:1px solid var(--border2);color:var(--muted2);}
+.btn-full{width:100%;justify-content:center;}
+
+/* ─── SECTION LABEL ─── */
+.section-label{
+  font-size:10px;font-weight:600;letter-spacing:1.5px;
+  text-transform:uppercase;color:var(--muted);margin:18px 0 8px;
+}
+
+/* ─── CSV ZONE ─── */
+.csv-zone{
+  border:1.5px dashed var(--border2);border-radius:12px;
+  padding:20px;text-align:center;cursor:pointer;
+  transition:all .2s;
+}
+.csv-zone:hover,.csv-zone.drag{border-color:var(--accent);background:var(--acc-bg);}
+.csv-zone-icon{font-size:28px;margin-bottom:8px;}
+.csv-zone-text{font-size:13px;color:var(--muted2);}
+.csv-zone-text strong{color:var(--accent);}
+.csv-hint{font-size:11px;color:var(--muted);margin-top:6px;line-height:1.5;}
+#csvFileInput{display:none;}
+
+/* ─── FORM ─── */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;}
+.form-col{display:flex;flex-direction:column;gap:4px;}
+.form-full{grid-column:1/-1;}
+label.field-lbl{font-size:11px;color:var(--muted);font-weight:500;}
+.field{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:9px;padding:10px 12px;color:var(--text);
+  font-family:'IBM Plex Sans',sans-serif;font-size:14px;outline:none;
+  transition:border-color .2s;width:100%;
+}
+.field:focus{border-color:var(--accent);}
+.field::placeholder{color:var(--muted);}
+
+/* ─── STUDENT LIST ─── */
+.student-list{display:flex;flex-direction:column;gap:6px;margin-top:4px;}
+.student-row{
+  display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:10px;padding:10px 12px;
+  animation:fadeIn .18s ease;
+}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-6px);}to{opacity:1;transform:translateY(0);}}
+.student-info{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.student-name{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.student-meta{font-size:11px;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+.group-pill{
+  font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;
+  padding:2px 7px;border-radius:5px;background:var(--acc-bg);color:var(--accent);
+  border:1px solid rgba(167,139,250,.2);flex-shrink:0;
+}
+.group-pill.gp-blue{background:var(--blue-bg);color:var(--blue);border-color:rgba(96,165,250,.2);}
+.group-pill.gp-green{background:var(--green-bg);color:var(--green);border-color:rgba(52,211,153,.2);}
+.group-pill.gp-yellow{background:var(--yel-bg);color:var(--yellow);border-color:rgba(251,191,36,.2);}
+.group-pill.gp-red{background:var(--red-bg);color:var(--red);border-color:rgba(248,113,113,.2);}
+.del-btn{
+  background:none;border:none;color:var(--muted);font-size:16px;
+  cursor:pointer;padding:6px;line-height:1;transition:color .15s;flex-shrink:0;
+}
+.del-btn:hover{color:var(--red);}
+.empty-state{text-align:center;padding:40px 20px;color:var(--muted);font-size:13px;}
+.empty-icon{font-size:36px;margin-bottom:10px;}
+
+/* ─── FILTER ROW ─── */
+.filter-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;margin-top:4px;}
+.filter-btn{
+  font-size:11px;font-weight:600;padding:5px 10px;border-radius:6px;
+  border:1px solid var(--border2);background:var(--surface);
+  color:var(--muted2);cursor:pointer;transition:all .15s;
+  font-family:'IBM Plex Mono',monospace;letter-spacing:.3px;
+}
+.filter-btn.active{background:var(--acc-bg);border-color:var(--accent);color:var(--accent);}
+
+/* ─── SWIPE SCREEN ─── */
+#swiper{align-items:center;justify-content:flex-start;overflow:hidden;}
+.swipe-top{width:100%;padding:14px 20px 0;flex-shrink:0;background:var(--bg);}
+.prog-wrap{height:3px;background:var(--border);border-radius:99px;overflow:hidden;margin-bottom:12px;}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--green));border-radius:99px;transition:width .3s ease;}
+.swipe-counter{text-align:center;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);letter-spacing:.5px;margin-bottom:6px;}
+.hint-row{
+  display:flex;justify-content:space-between;
+  font-size:11px;font-weight:600;letter-spacing:.8px;
+  text-transform:uppercase;padding:0 4px;margin-bottom:4px;
+}
+.card-area{flex:1;display:flex;align-items:center;justify-content:center;width:100%;position:relative;}
+.card-stack{position:relative;width:290px;height:200px;}
+.ghost{
+  position:absolute;inset:0;border-radius:22px;
+  background:var(--surface);border:1px solid var(--border);pointer-events:none;
+}
+.g1{transform:scale(.95) translateY(12px);opacity:.5;z-index:0;}
+.g2{transform:scale(.90) translateY(22px);opacity:.22;z-index:-1;}
+.swipe-card{
+  position:absolute;inset:0;
+  background:var(--card);border:1px solid var(--border2);
+  border-radius:22px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  cursor:grab;user-select:none;touch-action:none;
+  box-shadow:0 12px 40px rgba(0,0,0,.5);overflow:hidden;
+}
+.swipe-card:active{cursor:grabbing;}
+.card-glow{
+  position:absolute;top:-40px;left:50%;transform:translateX(-50%);
+  width:200px;height:200px;
+  background:radial-gradient(circle,rgba(167,139,250,.08) 0%,transparent 70%);
+  pointer-events:none;
+}
+.card-group-tag{
+  font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;
+  padding:3px 10px;border-radius:5px;
+  background:var(--acc-bg);color:var(--accent);
+  border:1px solid rgba(167,139,250,.25);margin-bottom:10px;
+}
+.card-nick{font-size:13px;color:var(--muted2);margin-bottom:4px;}
+.card-main-name{
+  font-family:'Fraunces',serif;font-weight:700;font-size:28px;
+  letter-spacing:-.5px;text-align:center;padding:0 16px;line-height:1.1;
+}
+.dir-label{
+  position:absolute;
+  font-family:'IBM Plex Mono',monospace;font-weight:600;
+  font-size:18px;letter-spacing:1px;
+  opacity:0;pointer-events:none;
+  border:2.5px solid;border-radius:8px;padding:3px 10px;text-transform:uppercase;
+}
+.lbl-right{top:16px;right:14px;color:var(--green);border-color:var(--green);}
+.lbl-left{top:16px;left:14px;color:var(--red);border-color:var(--red);}
+.lbl-up{top:16px;left:50%;transform:translateX(-50%);color:var(--yellow);border-color:var(--yellow);}
+.swipe-foot{
+  width:100%;padding:12px 0 calc(16px + env(safe-area-inset-bottom));
+  display:flex;justify-content:center;gap:28px;flex-shrink:0;
+}
+.ind{display:flex;flex-direction:column;align-items:center;gap:4px;}
+.ind-icon{
+  width:46px;height:46px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;border:1.5px solid;
+}
+.ind-text{font-size:10px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;font-family:'IBM Plex Mono',monospace;}
+.ind-l .ind-icon{border-color:var(--red);color:var(--red);}
+.ind-r .ind-icon{border-color:var(--green);color:var(--green);}
+.ind-u .ind-icon{border-color:var(--yellow);color:var(--yellow);}
+.ind-l .ind-text{color:var(--red);}
+.ind-r .ind-text{color:var(--green);}
+.ind-u .ind-text{color:var(--yellow);}
+
+/* ─── RESULTS ─── */
+.stats-row{display:flex;gap:8px;padding:14px 20px 0;}
+.stat-box{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;text-align:center;}
+.stat-num{font-family:'Fraunces',serif;font-size:30px;font-weight:700;line-height:1;}
+.stat-lbl{font-size:10px;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;margin-top:3px;}
+.sn-green{color:var(--green);}
+.sn-red{color:var(--red);}
+.sn-yellow{color:var(--yellow);}
+.sn-blue{color:var(--blue);}
+.result-item{
+  display:flex;align-items:center;gap:10px;
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:10px;padding:10px 12px;transition:border-color .15s;
+}
+.ri-info{flex:1;min-width:0;}
+.ri-name{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ri-meta{font-size:11px;color:var(--muted);display:flex;gap:5px;align-items:center;margin-top:1px;}
+.status-sel{display:flex;gap:4px;flex-shrink:0;}
+.sstat{
+  font-size:10px;font-weight:600;letter-spacing:.3px;
+  padding:5px 8px;border-radius:6px;border:1.5px solid transparent;
+  cursor:pointer;transition:all .15s;
+  font-family:'IBM Plex Mono',monospace;background:var(--card);color:var(--muted);
+}
+.sstat:hover{color:var(--text);border-color:var(--border2);}
+.sstat.active-A{background:var(--green-bg);color:var(--green);border-color:var(--green);}
+.sstat.active-F{background:var(--red-bg);color:var(--red);border-color:var(--red);}
+.sstat.active-R{background:var(--yel-bg);color:var(--yellow);border-color:var(--yellow);}
+.sstat.active-P{background:var(--blue-bg);color:var(--blue);border-color:var(--blue);}
+.foot-row{display:flex;gap:8px;}
+
+/* ─── TOAST ─── */
+.toast{
+  position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:50%;
+  transform:translateX(-50%) translateY(20px);
+  background:var(--card);border:1px solid var(--border2);border-radius:10px;
+  padding:10px 18px;font-size:13px;color:var(--text);
+  opacity:0;transition:all .25s;pointer-events:none;z-index:100;
+  white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.4);
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+
+<!-- ══ INSTALL BANNER ══ -->
+<div id="installBanner">
+  <div class="install-icon">📲</div>
+  <div class="install-text">
+    <strong>Instalar app</strong>
+    <span>Funciona sin internet, acceso rápido</span>
+  </div>
+  <button class="btn-install" id="installBtn">Instalar</button>
+  <button class="btn-install-x" id="installClose">✕</button>
+</div>
+
+<!-- ══════════ SETUP ══════════ -->
+<div class="screen active" id="setup">
+  <div class="topbar">
+    <div class="app-logo">lista<em>·</em>clase</div>
+    <button class="topbar-action" onclick="showScreen('results')" id="continueBtn" style="display:none">Ver resultados →</button>
+  </div>
+  <div class="screen-body">
+    <div class="section-label">Importar desde CSV</div>
+    <div class="csv-zone" id="csvZone" onclick="document.getElementById('csvFileInput').click()"
+         ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event)">
+      <div class="csv-zone-icon">📄</div>
+      <div class="csv-zone-text"><strong>Toca o arrastra</strong> un archivo .csv</div>
+      <input type="file" id="csvFileInput" accept=".csv,text/csv" onchange="handleCSVFile(this)">
+    </div>
+    <p class="csv-hint">Columnas: <code>nombre</code>, <code>nickname</code>, <code>grupo</code> (cualquier orden)</p>
+
+    <div class="section-label">Agregar manualmente</div>
+    <div class="form-grid">
+      <div class="form-col form-full">
+        <label class="field-lbl">Nombre completo *</label>
+        <input class="field" id="fNombre" placeholder="Ej. María García" maxlength="50">
+      </div>
+      <div class="form-col">
+        <label class="field-lbl">Nickname / Apodo</label>
+        <input class="field" id="fNick" placeholder="Ej. Mary" maxlength="20">
+      </div>
+      <div class="form-col">
+        <label class="field-lbl">Grupo</label>
+        <input class="field" id="fGrupo" placeholder="Ej. 3A" maxlength="10">
+      </div>
+    </div>
+    <button class="btn btn-accent btn-full" onclick="addManual()">+ Agregar alumno</button>
+
+    <div class="section-label" style="display:flex;justify-content:space-between;align-items:center">
+      <span>Alumnos en lista</span>
+      <span id="studentCount" style="font-size:12px;color:var(--muted);font-family:'IBM Plex Mono',monospace;font-weight:400;text-transform:none;letter-spacing:0">0</span>
+    </div>
+    <div class="filter-row" id="setupFilters"></div>
+    <div class="student-list" id="studentList"></div>
+  </div>
+  <div class="screen-foot">
+    <button class="btn btn-green btn-full" id="startBtn" onclick="startSwipe()">Iniciar lista de asistencia →</button>
+  </div>
+</div>
+
+<!-- ══════════ SWIPE ══════════ -->
+<div class="screen" id="swiper">
+  <div class="swipe-top">
+    <div class="swipe-counter" id="swipeCounter">1 / 1</div>
+    <div class="prog-wrap"><div class="prog-fill" id="progFill" style="width:0%"></div></div>
+    <div class="hint-row">
+      <span style="color:var(--red)">← Falta</span>
+      <span style="color:var(--yellow)">↑ Retraso</span>
+      <span style="color:var(--green)">Asistencia →</span>
+    </div>
+  </div>
+  <div class="card-area">
+    <div class="card-stack">
+      <div class="ghost g2"></div>
+      <div class="ghost g1"></div>
+      <div class="swipe-card" id="swipeCard">
+        <div class="card-glow"></div>
+        <div class="dir-label lbl-right" id="lblA">✓ ASIST.</div>
+        <div class="dir-label lbl-left"  id="lblF">✗ FALTA</div>
+        <div class="dir-label lbl-up"    id="lblR">▲ RETRASO</div>
+        <div class="card-group-tag" id="cGroup">3A</div>
+        <div class="card-nick"      id="cNick"></div>
+        <div class="card-main-name" id="cName">Nombre</div>
+      </div>
+    </div>
+  </div>
+  <div class="swipe-foot">
+    <div class="ind ind-l"><div class="ind-icon">←</div><div class="ind-text">Falta</div></div>
+    <div class="ind ind-u"><div class="ind-icon">↑</div><div class="ind-text">Retraso</div></div>
+    <div class="ind ind-r"><div class="ind-icon">→</div><div class="ind-text">Asistencia</div></div>
+  </div>
+</div>
+
+<!-- ══════════ RESULTS ══════════ -->
+<div class="screen" id="results">
+  <div class="topbar">
+    <div class="app-logo">lista<em>·</em>clase</div>
+    <button class="topbar-action" onclick="showScreen('setup')">← Volver</button>
+  </div>
+  <div class="stats-row">
+    <div class="stat-box"><div class="stat-num sn-green" id="rA">0</div><div class="stat-lbl">Asist.</div></div>
+    <div class="stat-box"><div class="stat-num sn-red"   id="rF">0</div><div class="stat-lbl">Faltas</div></div>
+    <div class="stat-box"><div class="stat-num sn-yellow"id="rR">0</div><div class="stat-lbl">Retraso</div></div>
+    <div class="stat-box"><div class="stat-num sn-blue"  id="rP">0</div><div class="stat-lbl">Perm.</div></div>
+  </div>
+  <div class="screen-body" style="padding-top:12px;">
+    <div style="font-size:12px;color:var(--muted);margin-bottom:8px;" id="resultDate"></div>
+    <div class="filter-row" id="resultFilters"></div>
+    <div class="student-list" id="resultList"></div>
+  </div>
+  <div class="screen-foot">
+    <div class="foot-row">
+      <button class="btn btn-outline btn-full" onclick="startSwipe()">↺ Re-pasar</button>
+      <button class="btn btn-green btn-full" onclick="downloadTxt()">⬇ Guardar .txt</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════
+//  SERVICE WORKER REGISTRATION
+// ═══════════════════════════════════════
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then(reg => console.log('SW registrado:', reg.scope))
+      .catch(err => console.warn('SW no disponible (necesita HTTPS):', err));
+  });
+}
+
+// ═══════════════════════════════════════
+//  PWA INSTALL PROMPT
+// ═══════════════════════════════════════
+let deferredPrompt = null;
+const banner    = document.getElementById('installBanner');
+const installBtn = document.getElementById('installBtn');
+const closeBtn   = document.getElementById('installClose');
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  setTimeout(() => banner.classList.add('show'), 2000);
+});
+
+installBtn.addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  banner.classList.remove('show');
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  if (outcome === 'accepted') toast('¡App instalada! 🎉');
+});
+
+closeBtn.addEventListener('click', () => banner.classList.remove('show'));
+
+window.addEventListener('appinstalled', () => {
+  banner.classList.remove('show');
+  toast('¡App instalada con éxito! 🎉');
+});
+
+// ═══════════════════════════════════════
+//  DATA
+// ═══════════════════════════════════════
+let students = [];
+let results  = {};
+let swipeOrder = [];
+let swipeCurrent = 0;
+let activeGroupFilter = 'all';
+let resGroupFilter = 'all';
+
+const STATUS = {
+  A: { label:'Asistencia', color:'green',  emoji:'✓' },
+  F: { label:'Falta',      color:'red',    emoji:'✗' },
+  R: { label:'Retraso',    color:'yellow', emoji:'▲' },
+  P: { label:'Permiso',    color:'blue',   emoji:'◉' },
+};
+
+// ═══════════════════════════════════════
+//  SCREENS
+// ═══════════════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if (id === 'results') renderResults();
+  if (id === 'setup')   renderSetupList();
+}
+
+// ═══════════════════════════════════════
+//  CSV IMPORT
+// ═══════════════════════════════════════
+function onDragOver(e){e.preventDefault();document.getElementById('csvZone').classList.add('drag');}
+function onDragLeave(){document.getElementById('csvZone').classList.remove('drag');}
+function onDrop(e){
+  e.preventDefault();document.getElementById('csvZone').classList.remove('drag');
+  const f=e.dataTransfer.files[0]; if(f) parseCSV(f);
+}
+function handleCSVFile(input){ if(input.files[0]) parseCSV(input.files[0]); input.value=''; }
+
+function parseCSV(file){
+  const r=new FileReader();
+  r.onload=e=>{
+    const txt=e.target.result;
+    const lines=txt.split(/\r?\n/).filter(l=>l.trim());
+    if(!lines.length){toast('Archivo vacío');return;}
+    const sep=lines[0].includes('\t')?'\t':',';
+    const headers=lines[0].split(sep).map(h=>h.trim().toLowerCase().replace(/['"]/g,''));
+    const iN=findCol(headers,['nombre','name','alumno','student']);
+    const iK=findCol(headers,['nickname','nick','apodo','alias']);
+    const iG=findCol(headers,['grupo','group','clase','class','grado']);
+    importRows(lines.slice(1),sep,iN===-1?0:iN,iK,iG);
+  };
+  r.readAsText(file);
+}
+function findCol(h,a){for(const x of a){const i=h.findIndex(c=>c.includes(x));if(i!==-1)return i;}return -1;}
+function importRows(rows,sep,iN,iK,iG){
+  let n=0;
+  rows.forEach(row=>{
+    const c=row.split(sep).map(x=>x.trim().replace(/^["']|["']$/g,''));
+    const nom=c[iN]||'';
+    if(nom){addStudent(nom,iK!==-1?c[iK]||'':'',iG!==-1?c[iG]||'':'');n++;}
+  });
+  toast(`${n} alumnos importados ✓`);
+  renderSetupList();
+}
+
+// ═══════════════════════════════════════
+//  STUDENT MANAGEMENT
+// ═══════════════════════════════════════
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,5);}
+function addStudent(nombre,nick,grupo){students.push({id:uid(),nombre:nombre.trim(),nick:nick.trim(),grupo:grupo.trim().toUpperCase()});}
+function addManual(){
+  const n=document.getElementById('fNombre').value.trim();
+  if(!n){toast('Escribe al menos el nombre');return;}
+  addStudent(n,document.getElementById('fNick').value.trim(),document.getElementById('fGrupo').value.trim());
+  document.getElementById('fNombre').value='';
+  document.getElementById('fNick').value='';
+  renderSetupList();
+  document.getElementById('fNombre').focus();
+}
+function removeStudent(id){students=students.filter(s=>s.id!==id);delete results[id];renderSetupList();}
+
+document.getElementById('fNombre').addEventListener('keydown',e=>{if(e.key==='Enter')addManual();});
+
+// ═══════════════════════════════════════
+//  RENDER SETUP
+// ═══════════════════════════════════════
+function getGroups(){return[...new Set(students.map(s=>s.grupo).filter(Boolean))].sort();}
+const GP_COLORS=['','gp-blue','gp-green','gp-yellow','gp-red'];
+function gpColor(g){const gs=getGroups();return GP_COLORS[(gs.indexOf(g)+1)%GP_COLORS.length]||'';}
+
+function renderSetupList(){
+  const c=students.length;
+  document.getElementById('studentCount').textContent=c;
+  document.getElementById('startBtn').textContent=c>0?`Iniciar lista (${c} alumnos) →`:'Iniciar lista de asistencia →';
+  document.getElementById('startBtn').disabled=c===0;
+  document.getElementById('continueBtn').style.display=Object.keys(results).length>0?'block':'none';
+
+  const gs=getGroups();
+  const sf=document.getElementById('setupFilters');
+  sf.innerHTML=gs.length>1
+    ?`<button class="filter-btn ${activeGroupFilter==='all'?'active':''}" onclick="setSetupFilter('all')">Todos</button>`
+      +gs.map(g=>`<button class="filter-btn ${activeGroupFilter===g?'active':''}" onclick="setSetupFilter('${g}')">${g}</button>`).join('')
+    :'';
+
+  const filtered=activeGroupFilter==='all'?students:students.filter(s=>s.grupo===activeGroupFilter);
+  const list=document.getElementById('studentList');
+  if(!filtered.length){
+    list.innerHTML=`<div class="empty-state"><div class="empty-icon">📋</div>Sin alumnos.<br>Importa un CSV o agrega manualmente.</div>`;
+    return;
+  }
+  list.innerHTML=filtered.map(s=>`
+    <div class="student-row">
+      <div class="student-info">
+        <div class="student-name">${s.nombre}</div>
+        <div class="student-meta">
+          ${s.nick?`<span>${s.nick}</span>`:''}
+          ${s.grupo?`<span class="group-pill ${gpColor(s.grupo)}">${s.grupo}</span>`:''}
+          ${!s.nick&&!s.grupo?'<span>sin datos extra</span>':''}
+        </div>
+      </div>
+      <button class="del-btn" onclick="removeStudent('${s.id}')">✕</button>
+    </div>`).join('');
+}
+function setSetupFilter(g){activeGroupFilter=g;renderSetupList();}
+
+// ═══════════════════════════════════════
+//  SWIPE
+// ═══════════════════════════════════════
+const swipeCard=document.getElementById('swipeCard');
+let isDragging=false,startX=0,startY=0,curX=0,curY=0;
+
+function startSwipe(){
+  results={};swipeOrder=students.map(s=>s.id);swipeCurrent=0;
+  showScreen('swiper');renderSwipeCard();attachSwipe();
+}
+function renderSwipeCard(){
+  if(swipeCurrent>=swipeOrder.length){showScreen('results');return;}
+  const s=students.find(s=>s.id===swipeOrder[swipeCurrent]);
+  document.getElementById('swipeCounter').textContent=`${swipeCurrent+1} / ${swipeOrder.length}`;
+  document.getElementById('progFill').style.width=(swipeCurrent/swipeOrder.length*100)+'%';
+  document.getElementById('cName').textContent=s.nombre;
+  const ni=document.getElementById('cNick');
+  ni.textContent=s.nick||'';ni.style.display=s.nick?'block':'none';
+  const gt=document.getElementById('cGroup');
+  if(s.grupo){gt.textContent=s.grupo;gt.style.display='block';}else gt.style.display='none';
+  resetCardPos();
+}
+function resetCardPos(){
+  swipeCard.style.transition='none';swipeCard.style.transform='';swipeCard.style.opacity='1';
+  ['lblA','lblF','lblR'].forEach(id=>document.getElementById(id).style.opacity='0');
+  curX=0;curY=0;
+}
+function record(code){
+  results[swipeOrder[swipeCurrent]]=code;swipeCurrent++;
+  const tx=code==='A'?600:code==='F'?-600:0;
+  const ty=code==='R'?-400:0;
+  const rot=code==='A'?25:code==='F'?-25:0;
+  swipeCard.style.transition='transform .32s cubic-bezier(.4,0,.2,1),opacity .32s';
+  swipeCard.style.transform=`translate(${tx}px,${ty}px) rotate(${rot}deg)`;
+  swipeCard.style.opacity='0';
+  setTimeout(renderSwipeCard,340);
+}
+
+let swipeAttached=false;
+function attachSwipe(){
+  if(swipeAttached)return;swipeAttached=true;
+  swipeCard.addEventListener('mousedown',dragStart);
+  window.addEventListener('mousemove',dragMove);
+  window.addEventListener('mouseup',dragEnd);
+  swipeCard.addEventListener('touchstart',dragStart,{passive:true});
+  window.addEventListener('touchmove',dragMove,{passive:false});
+  window.addEventListener('touchend',dragEnd);
+  document.addEventListener('keydown',keyNav);
+}
+function xy(e){return e.touches?{x:e.touches[0].clientX,y:e.touches[0].clientY}:{x:e.clientX,y:e.clientY};}
+function dragStart(e){
+  if(swipeCurrent>=swipeOrder.length)return;
+  isDragging=true;const p=xy(e);startX=p.x;startY=p.y;
+  swipeCard.style.transition='none';
+}
+function dragMove(e){
+  if(!isDragging)return;if(e.cancelable)e.preventDefault();
+  const p=xy(e);curX=p.x-startX;curY=p.y-startY;
+  swipeCard.style.transform=`translate(${curX}px,${curY}px) rotate(${curX*.09}deg)`;
+  const T=55;const isUp=curY<-T&&Math.abs(curY)>Math.abs(curX);
+  document.getElementById('lblA').style.opacity=curX>T&&!isUp?Math.min((curX-T)/80,1):'0';
+  document.getElementById('lblF').style.opacity=curX<-T&&!isUp?Math.min((-curX-T)/80,1):'0';
+  document.getElementById('lblR').style.opacity=isUp?Math.min((-curY-T)/80,1):'0';
+}
+function dragEnd(){
+  if(!isDragging)return;isDragging=false;
+  const T=90;const isUp=curY<-T&&Math.abs(curY)>Math.abs(curX);
+  if(isUp){record('R');return;}if(curX>T){record('A');return;}if(curX<-T){record('F');return;}
+  swipeCard.style.transition='transform .28s cubic-bezier(.4,0,.2,1)';
+  swipeCard.style.transform='';
+  ['lblA','lblF','lblR'].forEach(id=>document.getElementById(id).style.opacity='0');
+}
+function keyNav(e){
+  if(swipeCurrent>=swipeOrder.length)return;
+  if(e.key==='ArrowRight')record('A');
+  if(e.key==='ArrowLeft')record('F');
+  if(e.key==='ArrowUp')record('R');
+}
+
+// ═══════════════════════════════════════
+//  RESULTS
+// ═══════════════════════════════════════
+function renderResults(){
+  const now=new Date();
+  document.getElementById('resultDate').textContent=
+    now.toLocaleDateString('es-MX',{weekday:'long',year:'numeric',month:'long',day:'numeric'})
+    +' · '+now.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
+  const cnt={A:0,F:0,R:0,P:0};
+  Object.values(results).forEach(v=>cnt[v]=(cnt[v]||0)+1);
+  document.getElementById('rA').textContent=cnt.A;
+  document.getElementById('rF').textContent=cnt.F;
+  document.getElementById('rR').textContent=cnt.R;
+  document.getElementById('rP').textContent=cnt.P;
+
+  const gs=getGroups();
+  const rf=document.getElementById('resultFilters');
+  rf.innerHTML=gs.length>1
+    ?`<button class="filter-btn ${resGroupFilter==='all'?'active':''}" onclick="setResFilter('all')">Todos</button>`
+      +gs.map(g=>`<button class="filter-btn ${resGroupFilter===g?'active':''}" onclick="setResFilter('${g}')">${g}</button>`).join('')
+    :'';
+
+  const filtered=resGroupFilter==='all'?students:students.filter(s=>s.grupo===resGroupFilter);
+  document.getElementById('resultList').innerHTML=filtered.map(s=>{
+    const st=results[s.id]||null;
+    return `<div class="result-item">
+      <div class="ri-info">
+        <div class="ri-name">${s.nombre}${s.nick?` <span style="color:var(--muted);font-weight:400;font-size:12px">(${s.nick})</span>`:''}</div>
+        <div class="ri-meta">
+          ${s.grupo?`<span class="group-pill ${gpColor(s.grupo)}">${s.grupo}</span>`:''}
+          ${!st?'<span>Sin registrar</span>':''}
+        </div>
+      </div>
+      <div class="status-sel">
+        ${Object.entries(STATUS).map(([code,info])=>`
+          <button class="sstat ${st===code?'active-'+code:''}"
+                  onclick="setStatus('${s.id}','${code}')"
+                  title="${info.label}">${info.emoji}${code}</button>`).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+function setResFilter(g){resGroupFilter=g;renderResults();}
+function setStatus(id,code){results[id]=code;renderResults();toast(`${STATUS[code].label} registrado`);}
+
+// ═══════════════════════════════════════
+//  DOWNLOAD TXT
+// ═══════════════════════════════════════
+function downloadTxt(){
+  const now=new Date();
+  const ds=now.toLocaleDateString('es-MX',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  const ts=now.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const sep='─'.repeat(44);
+  const cnt={A:0,F:0,R:0,P:0};Object.values(results).forEach(v=>cnt[v]=(cnt[v]||0)+1);
+  const gs=getGroups();
+  let lines=['CONTROL DE ASISTENCIA',sep,`Fecha  : ${ds}`,`Hora   : ${ts}`,`Total  : ${students.length} alumno(s)`];
+  if(gs.length)lines.push(`Grupos : ${gs.join(', ')}`);
+  lines.push(sep);
+  if(gs.length>1){
+    gs.forEach(g=>{
+      lines.push(`\n[GRUPO ${g}]`);
+      students.filter(s=>s.grupo===g).forEach((s,i)=>{
+        const st=results[s.id];const info=st?STATUS[st]:null;
+        lines.push(`  ${String(i+1).padStart(2,'0')}. ${info?info.emoji:'?'} ${(info?info.label:'sin registrar').padEnd(12)} ${s.nombre}${s.nick?` (${s.nick})`:''}`);
+      });
+    });
+    const ug=students.filter(s=>!s.grupo);
+    if(ug.length){lines.push('\n[SIN GRUPO]');ug.forEach((s,i)=>{const st=results[s.id];const info=st?STATUS[st]:null;lines.push(`  ${String(i+1).padStart(2,'0')}. ${info?info.emoji:'?'} ${(info?info.label:'sin registrar').padEnd(12)} ${s.nombre}`);});}
+  } else {
+    students.forEach((s,i)=>{const st=results[s.id];const info=st?STATUS[st]:null;lines.push(`${String(i+1).padStart(2,'0')}. ${info?info.emoji:'?'} ${(info?info.label:'sin registrar').padEnd(12)} ${s.nombre}${s.nick?` (${s.nick})`:''}${s.grupo?` [${s.grupo}]`:''}`);});
+  }
+  lines.push(`\n${sep}`,`Asistencias : ${cnt.A}`,`Faltas      : ${cnt.F}`,`Retrasos    : ${cnt.R}`,`Permisos    : ${cnt.P}`,sep);
+  const blob=new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download=`asistencia_${now.toISOString().slice(0,16).replace('T','_').replace(':','h')}.txt`;
+  a.click();URL.revokeObjectURL(url);
+}
+
+// ═══════════════════════════════════════
+//  TOAST
+// ═══════════════════════════════════════
+let toastTimer;
+function toast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+renderSetupList();
+</script>
+</body>
+</html>
